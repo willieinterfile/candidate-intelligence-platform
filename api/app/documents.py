@@ -5,7 +5,7 @@ from functools import lru_cache
 
 import boto3
 from botocore.config import Config as BotoConfig
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy import ForeignKey, String, Integer, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -132,3 +132,38 @@ def list_documents(req_id: uuid.UUID, db: Session = Depends(get_db),
                    principal: Principal = Depends(require(REQUISITION_READ))):
     load_requisition(req_id, db, principal)
     return list(db.scalars(select(Document).where(Document.requisition_id == req_id)))
+
+
+def _media_type(filename: str) -> str:
+    return "application/pdf" if filename.lower().endswith(".pdf") else "application/octet-stream"
+
+
+def _stream(key: str, filename: str) -> Response:
+    return Response(
+        content=get_object(key),
+        media_type=_media_type(filename),
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
+
+@router.get("/job-spec/content")
+def download_job_spec(req_id: uuid.UUID, db: Session = Depends(get_db),
+                      principal: Principal = Depends(require(REQUISITION_READ))):
+    """The latest job spec PDF for the requisition (the rubric-review screen shows it)."""
+    load_requisition(req_id, db, principal)
+    spec = db.scalar(select(JobSpecDocument).where(JobSpecDocument.requisition_id == req_id)
+                     .order_by(JobSpecDocument.created_at.desc()))
+    if not spec:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No job spec uploaded.")
+    return _stream(spec.storage_key, spec.filename)
+
+
+@router.get("/{doc_id}/content")
+def download_document(req_id: uuid.UUID, doc_id: uuid.UUID, db: Session = Depends(get_db),
+                      principal: Principal = Depends(require(REQUISITION_READ))):
+    """Stream a stored document (CV, transcript, OAD, …) back to the caller."""
+    load_requisition(req_id, db, principal)
+    doc = db.get(Document, doc_id)
+    if not doc or doc.requisition_id != req_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found.")
+    return _stream(doc.storage_key, doc.filename)

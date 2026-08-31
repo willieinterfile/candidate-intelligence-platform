@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Requisitions{% endblock %}
+{% block content %}
+<h1>Requisitions</h1>
+
+{% if reqs %}
+<table class="grid">
+  <thead><tr><th>Reference</th><th>Title</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for r in reqs %}
+    <tr>
+      <td><a href="/app/requisitions/{{ r.id }}">{{ r.reference }}</a></td>
+      <td>{{ r.title }}</td>
+      <td><span class="badge status-{{ r.status }}">{{ r.status.replace('_', ' ') }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">No requisitions yet.</p>
+{% endif %}
+
+{% if can_create %}
+<h2>New requisition</h2>
+<form method="post" action="/app/requisitions" class="card row">
+  <label>Reference <input name="reference" placeholder="R0044794" required></label>
+  <label>Title <input name="title" placeholder="DHA Technical Call Centre Agent" required></label>
+  <button type="submit">Create</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Sign in — Candidate Intelligence{% endblock %}
+{% block content %}
+<div class="login">
+  <h1>Candidate Intelligence</h1>
+  <p class="muted">Decision-support screening. A named person makes every decision.</p>
+  {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
+  <form method="post" action="/app/login" class="card">
+    <label>Email
+      <input type="email" name="email" required autofocus autocomplete="username">
+    </label>
+    <label>Password
+      <input type="password" name="password" required autocomplete="current-password">
+    </label>
+    <button type="submit">Sign in</button>
+  </form>
+</div>
+{% endblock %}

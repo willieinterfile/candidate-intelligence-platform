@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Adverse impact — {{ req.reference }}{% endblock %}
+{% block content %}
+<a class="muted" href="/app/requisitions/{{ req.id }}">← {{ req.reference }}</a>
+<h1>Adverse-impact — {{ report.stage }} stage</h1>
+
+<p>Impact ratio (four-fifths):
+  {% if report.impact_ratio is none %}<span class="muted">not enough data</span>
+  {% else %}<b class="{{ 'band-do_not_advance' if report.four_fifths_flag else 'band-advance' }}">{{ '%.3f'|format(report.impact_ratio) }}</b>
+    {% if report.four_fifths_flag %}<span class="badge warn">below 0.8 — review</span>{% endif %}
+  {% endif %}
+</p>
+
+<table class="grid">
+  <thead><tr><th>Group ({{ report.basis }})</th><th>Scored</th><th>Advanced</th><th>Selection rate</th><th>In ratio?</th></tr></thead>
+  <tbody>
+  {% for g in report.groups %}
+    <tr>
+      <td>{{ g.group }}</td>
+      <td>{{ g.scored }}</td>
+      <td>{{ g.advanced }}</td>
+      <td>{{ '%.3f'|format(g.selection_rate) if g.selection_rate is not none else '—' }}</td>
+      <td>{{ 'yes' if g.counted_in_ratio else 'no' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<p class="muted">{{ report.note }}</p>
+{% endblock %}

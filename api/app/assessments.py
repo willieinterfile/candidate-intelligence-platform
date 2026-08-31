@@ -160,6 +160,54 @@ def shortlist(req_id: uuid.UUID, stage: str = "sift", db: Session = Depends(get_
     return rows
 
 
+# --- requisition summary (dashboard header) -------------------------------
+
+class RequisitionSummary(BaseModel):
+    id: uuid.UUID
+    reference: str
+    title: str
+    status: str
+    approved_rubric_id: uuid.UUID | None
+    candidates_total: int
+    resolved: int
+    in_manual_queue: int
+    scored: int                       # resolved candidates with a latest sift assessment
+    band_breakdown: dict[str, int]    # {advance: n, borderline: n, ...} over latest sift assessments
+    documents: dict[str, int]         # {cv: n, cv_bundle: 1, transcript_r1: n, ...}
+
+
+@router.get("/summary", response_model=RequisitionSummary)
+def requisition_summary(req_id: uuid.UUID, db: Session = Depends(get_db),
+                        principal: Principal = Depends(require(ASSESSMENT_READ))):
+    from collections import Counter
+
+    from app.documents import Document
+
+    req = load_requisition(req_id, db, principal)
+    cands = list(db.scalars(select(Candidate).where(Candidate.requisition_id == req_id)))
+    resolved = [c for c in cands if c.identity_status == "resolved" and c.outcome != "not_hired"]
+    queue = [c for c in cands if c.identity_status != "resolved" and c.outcome != "not_hired"]
+
+    latest: dict[uuid.UUID, str | None] = {}
+    for a in db.scalars(select(Assessment).where(
+        Assessment.requisition_id == req_id, Assessment.stage == "sift",
+    ).order_by(Assessment.created_at)):
+        latest[a.candidate_id] = a.band
+
+    bands = Counter(latest.get(c.id) or "unscored" for c in resolved)
+    docs = Counter(db.scalars(
+        select(Document.doc_type).where(Document.requisition_id == req_id)
+    ))
+
+    return RequisitionSummary(
+        id=req.id, reference=req.reference, title=req.title, status=req.status,
+        approved_rubric_id=req.approved_rubric_id,
+        candidates_total=len(cands), resolved=len(resolved), in_manual_queue=len(queue),
+        scored=sum(1 for c in resolved if c.id in latest),
+        band_breakdown=dict(bands), documents=dict(docs),
+    )
+
+
 @router.post("/assessments/{assessment_id}/review", status_code=201)
 def review_assessment(req_id: uuid.UUID, assessment_id: uuid.UUID, body: ReviewIn,
                       db: Session = Depends(get_db),

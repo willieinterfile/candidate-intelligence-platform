@@ -36,12 +36,16 @@ PROTECTED = [
     ("post", f"/requisitions/{_RID}/pipeline/sift", "pipeline.run"),
     ("get", f"/requisitions/{_RID}/assessments", "assessment.read"),
     ("get", f"/requisitions/{_RID}/shortlist", "assessment.read"),
+    ("get", f"/requisitions/{_RID}/summary", "assessment.read"),
     ("post", f"/requisitions/{_RID}/decisions", "decision.record"),
     ("get", f"/requisitions/{_RID}/candidates/queue", "requisition.read"),
     ("post", f"/requisitions/{_RID}/candidates/{_CID}/resolve", "manual_queue.resolve"),
     ("get", f"/requisitions/{_RID}/documents", "requisition.read"),
+    ("get", f"/requisitions/{_RID}/documents/job-spec/content", "requisition.read"),
     ("get", "/ee/records", "ee.read"),
     ("get", f"/requisitions/{_RID}/adverse-impact", "adverse_impact.run"),
+    ("get", "/users", "user.manage"),
+    ("post", "/users", "user.manage"),
 ]
 
 ALL_PERMS = {perm for _, _, perm in PROTECTED}

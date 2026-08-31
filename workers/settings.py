@@ -5,6 +5,16 @@ from arq import cron
 from arq.connections import RedisSettings
 
 from app.config import settings
+
+# Register every model on Base.metadata so SQLAlchemy can resolve cross-table
+# foreign keys (candidates.ee_record_id -> ee.ee_records) when the workers touch
+# the DB. This is the process entry point, not scoring code — importing app.ee
+# here is the same metadata-completeness step main.py / scripts_init_db do, and
+# does not give the scoring workers (evaluate/ingest/oad) a path to EE data.
+from app import (  # noqa: F401
+    audit, auth, requisitions, rubrics, candidates,
+    documents, extractions, assessments, decisions, ee,
+)
 from workers.evaluate import evaluate_candidate
 from workers.ingest import ingest_bundle, parse_job_spec
 from workers.oad import parse_oad

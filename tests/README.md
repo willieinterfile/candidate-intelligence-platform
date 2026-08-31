@@ -12,6 +12,7 @@ Phase 0 tests. Two tiers:
 | `test_retention.py` | `sqlalchemy` + `pyyaml` | `_period_to_timedelta` and `_handler_for` — which rules in the shipped `retention.yml` the cron acts on, and that no time-bounded delete rule lacks a routine |
 | `test_ingest.py` | above + `pymupdf` | bundle split from the PDF outline, text-quality scoring, ToC/CV name-divergence detection (OCR path runs in the container, not here) |
 | `test_routes_auth.py` | `fastapi` + `sqlalchemy` | the RBAC matrix over every protected route: 401 with no principal, 403 without the permission, past-the-guard with it (fake DB session) |
+| `test_worker_wiring.py` | `sqlalchemy` + `arq` | `workers.settings` registers every model so `configure_mappers()` resolves `candidates.ee_record_id` → `ee.ee_records` |
 
 ## Run
 
@@ -54,6 +55,7 @@ about. The Alembic migration is checked separately with `alembic check`.
 | `test_adverse_impact.py` | the four-fifths maths, small/undeclared-group exclusion, `/ee/records` filter + `ee.read` gate |
 | `test_retention_delete.py` | `_expire_documents` / `_expire_decision_records` / `_expire_audit_events` / `_expire_ee_records` — dry-run counts, storage-object purge, FK-ordered deletes |
 | `test_evaluate_worker.py` | `evaluate_candidate` — assessment + audit row, the supersede chain, unapproved-rubric refusal, the unknown-document citation flag |
+| `test_backend_gaps.py` | user management (create/list/patch/reset, self-disable guard), document download, decision status transitions (`in_interviews` / `closed` / `hired`), requisition summary counts |
 
 ## Acceptance harness (not a pytest)
 

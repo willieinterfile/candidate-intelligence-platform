@@ -5,7 +5,8 @@ fastapi==0.115.*
 uvicorn[standard]==0.34.*
 pydantic[email]==2.*
 pydantic-settings==2.*
-python-multipart==0.0.*
+python-multipart==0.0.*      # form / multipart uploads (the HTMX UI + document upload)
+jinja2==3.1.*                # server-rendered templates (app/templates/, served by app/web.py)
 
 SQLAlchemy==2.0.*
 alembic==1.14.*

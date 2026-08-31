@@ -132,12 +132,15 @@ platform/
    (`workers/evaluate.py`), and `_assemble_evidence` (structured extraction →
    citable prompt text, tagged with `document_id`). Runs end to end under
    `GATEWAY_DRY_RUN`; a live model key gives real scores.
-7. **Assisted-sift review screen.** The API is ready: `GET .../shortlist` returns
-   candidates ranked best-band-first with each criterion's cited evidence inline,
-   and advances the requisition to `shortlist_review`; the manager confirms via
-   `POST .../decisions`. `GET .../adverse-impact` gives the four-fifths check on
-   the sift stage. The `web/` SPA on top of these is not built yet — use `/docs`
-   until it is, and uncomment the `web` service in the compose file when it exists.
+7. **Assisted-sift review screen.** ✅ built — a server-rendered UI at **`/app`**
+   (`api/app/web.py` + `templates/`, Jinja + vendored HTMX; the README's Phase-0
+   shortcut, no build step). Login → requisitions → requisition detail (summary,
+   document upload, rubric draft/edit/approve, the manual-review queue, the ranked
+   shortlist with cited evidence inline, decision recording), plus a users-admin
+   screen and the adverse-impact report. Every action delegates to the JSON
+   handler, so UI and API cannot drift. The `/docs` Swagger UI is still there for
+   the raw API. (A separate React `web/` service is no longer needed; the compose
+   `web` stanza stays commented.)
 8. **Acceptance harness** — `scripts/acceptance_dha.py` runs ingest over the real
    bundle and checks the breakdown against `../Screening_Report.md`:
 

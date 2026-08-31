@@ -28,8 +28,11 @@ app/
   decisions.py     Decision + routes
   ee.py            EERecord — segregated. DO NOT import from scoring code.
   ee_reporting.py  the ONLY reader of the ee store: /ee/records + .../adverse-impact (4/5ths). May import ee; scoring code may not import this.
+  users.py         user & role admin (user.manage): create / patch / password reset
   pipeline.py      POST .../pipeline/sift  -> enqueue arq job
-  main.py          wires the routers
+  web.py           server-rendered UI at /app (Jinja); actions delegate to the JSON handlers
+  templates/       *.html for web.py           static/  app.css + vendored htmx.min.js
+  main.py          wires the routers + mounts /static
   scripts_init_db.py   Base.metadata.create_all for a quick Phase-0 start
 ```
 

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1>Users &amp; roles</h1>
+
+<table class="grid">
+  <thead><tr><th>Email</th><th>Name</th><th>Status</th><th>Roles</th><th>Change</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+    <tr>
+      <td>{{ u.email }}</td>
+      <td>{{ u.display_name }}</td>
+      <td><span class="badge status-{{ u.status }}">{{ u.status }}</span></td>
+      <td>{{ u.roles|join(', ') or '—' }}</td>
+      <td>
+        <form method="post" action="/app/users/{{ u.id }}" class="row wrap sm">
+          {% for r in roles %}
+          <label class="chk"><input type="checkbox" name="roles" value="{{ r }}" {{ 'checked' if r in u.roles }}> {{ r }}</label>
+          {% endfor %}
+          <select name="status">
+            <option value="active" {{ 'selected' if u.status == 'active' }}>active</option>
+            <option value="disabled" {{ 'selected' if u.status == 'disabled' }}>disabled</option>
+          </select>
+          <button>Save</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>New user</h2>
+<form method="post" action="/app/users" class="card">
+  <div class="row wrap">
+    <label>Email <input type="email" name="email" required></label>
+    <label>Name <input name="display_name" required></label>
+    <label>Password <input type="password" name="password" required minlength="8"></label>
+  </div>
+  <fieldset>
+    <legend>Roles</legend>
+    {% for r in roles %}
+    <label class="chk"><input type="checkbox" name="roles" value="{{ r }}"> {{ r }}
+      <span class="muted">— {{ role_help.get(r, '') }}</span></label>
+    {% endfor %}
+  </fieldset>
+  <button class="primary">Create user</button>
+</form>
+{% endblock %}

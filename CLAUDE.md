@@ -8,9 +8,10 @@ Candidate Intelligence Platform (`cip`) — decision-support recruitment screeni
 explains, and cites evidence for candidates against an approved rubric. **A named person makes
 every advance / reject / hire decision**; no code path may issue an outcome on its own. Currently
 **Phase 0** (scaffold): the auth / requisition / rubric-draft / ingest / sift spine is wired end to end
-(runs under `GATEWAY_DRY_RUN`), and the retention worker runs (in `dry_run` mode
-by default); the transcription and OAD workers are documented stubs (see "Known
-stubs" below). The pilot dataset is the DHA Technical Call
+(runs under `GATEWAY_DRY_RUN`), the retention worker runs (in `dry_run` mode by
+default), and there is a **server-rendered UI** at `/app` (`app/web.py` +
+`app/templates/`); the transcription and OAD workers are documented stubs (see
+"Known stubs" below). The pilot dataset is the DHA Technical Call
 Centre Agent requisition (R0044794, 68-candidate CV bundle).
 
 The design doc is `../candidate-intelligence-platform.html`; `../Screening_Report.md` is the
@@ -27,7 +28,7 @@ cp config/retention.example.yml config/retention.yml
 docker compose up --build
 docker compose exec api alembic upgrade head            # create tables (public + ee schemas)
 docker compose exec api python -m app.auth_seed         # seed 5 roles + first HR Admin
-# API docs: http://127.0.0.1:8000/docs
+# UI: http://127.0.0.1:8000/app   ·   API docs: http://127.0.0.1:8000/docs
 
 # Dev overlay: source mounts, --reload, repo root mounted read-only at /data
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
@@ -77,8 +78,8 @@ way the image lays them out.
 **Domain modules, not packages.** Each domain in `app/` is a single module (`auth.py`,
 `requisitions.py`, …) — same boundaries as the design doc's package layout, fewer files. Explode a
 module into a package once it passes ~200 lines. Model classes live next to their routers; every
-model module must be imported in `app/main.py`, `app/scripts_init_db.py`, and `api/migrations/env.py`
-so `Base.metadata` is complete.
+model module must be imported at each process entry point so `Base.metadata` is complete — see
+**Model registration** below.
 
 **Request flow.** `deps.get_db` (SQLAlchemy `Session`, no autoflush) + `deps.get_principal`
 (session cookie → Redis → `User` → `Principal`) + `deps.require("permission")` route guard.
@@ -93,7 +94,15 @@ manual-review queue (`GET .../candidates/queue`, `POST .../candidates/{id}/resol
 confirm / duplicate / reject) → `POST .../pipeline/sift` (enqueues `evaluate_candidate` per resolved
 candidate) → assessments → `GET .../shortlist` (ranked best-band-first, evidence inline; auto-advances
 `req.status` to `shortlist_review` once all resolved candidates are scored) → hiring manager confirms
-→ `POST .../decisions`. `pipeline.enqueue` lazily creates the arq Redis pool.
+→ `POST .../decisions` (advances `req.status` to `in_interviews`; a `hire`/`final`-stage decision
+closes it and marks the advanced candidates `hired`). `pipeline.enqueue` lazily creates the arq
+Redis pool.
+
+**Model registration.** Every model module must be imported at each process entry point so
+SQLAlchemy can resolve cross-table FKs (notably `candidates.ee_record_id` → `ee.ee_records`, which
+`workers/ingest.py` may not import itself — invariant 7). Those entry points: `app/main.py`,
+`app/scripts_init_db.py`, `api/migrations/env.py`, **`workers/settings.py`** (the arq bootstrap),
+and `scripts/acceptance_dha.py`. `tests/test_worker_wiring.py` guards the worker case.
 
 **Ingest** (`workers/ingest.py`, implemented against the real DHA bundle): split the bundle by its
 embedded PDF outline (cross-checked positionally against the parsed text "Table of Contents" for
@@ -124,6 +133,16 @@ counts + prompt version, no content).
 
 **Storage.** `documents.py` wraps the S3 API (`boto3`) against MinIO now; `S3_ENDPOINT` swaps to
 Azure Blob later with no code change. `put_object` / `get_object` / `delete_object` by key.
+
+**UI** (`app/web.py`, mounted at `/app`; `app/templates/` Jinja + vendored
+`app/static/htmx.min.js`). Server-rendered, no build step — the README's blessed
+Phase-0 shortcut. Same Redis session cookie as the API. Each action **delegates
+to the JSON route handler** (called as a plain function with an explicit `db` +
+`principal`, bypassing its `Depends(require(...))`, so `web.py` re-checks the
+permission with `_need`) — the UI and API can't drift. Screens: login,
+requisitions list/create, requisition detail (summary header, documents +
+upload, rubric draft/edit/approve, manual-review queue, ranked shortlist with
+inline evidence, decision recording), users admin, adverse-impact.
 
 **Retention** (`workers/retention.py`, daily 02:00 cron). Reads
 `config/retention.yml`; for each rule with a numeric `keep_for` and `then: delete`

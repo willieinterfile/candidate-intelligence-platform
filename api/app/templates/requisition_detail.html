@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% block title %}{{ req.reference }} — {{ req.title }}{% endblock %}
+{% block content %}
+
+<div class="head">
+  <div>
+    <a class="muted" href="/app/requisitions">← Requisitions</a>
+    <h1>{{ req.reference }} <span class="muted">·</span> {{ req.title }}</h1>
+  </div>
+  <span class="badge status-{{ req.status }}">{{ req.status.replace('_',' ') }}</span>
+</div>
+
+<div class="stats">
+  <div><b>{{ summary.candidates_total }}</b><span>candidates</span></div>
+  <div><b>{{ summary.resolved }}</b><span>resolved</span></div>
+  <div><b>{{ summary.in_manual_queue }}</b><span>in queue</span></div>
+  <div><b>{{ summary.scored }}</b><span>scored</span></div>
+  {% for band, n in summary.band_breakdown.items() %}
+    <div><b class="band-{{ band }}">{{ n }}</b><span>{{ band.replace('_',' ') }}</span></div>
+  {% endfor %}
+</div>
+
+{% if can_ee %}<p><a href="/app/requisitions/{{ req.id }}/adverse-impact">Adverse-impact report →</a></p>{% endif %}
+
+<hr>
+
+<section>
+  <h2>Documents</h2>
+  {% if docs %}
+  <table class="grid">
+    <thead><tr><th>Type</th><th>File</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for d in docs %}
+      <tr>
+        <td>{{ d.doc_type }}</td>
+        <td>{{ d.filename }}</td>
+        <td>{{ d.ingest_status }}{% if d.ocr_confidence is not none %} · OCR {{ d.ocr_confidence }}{% endif %}</td>
+        <td><a href="/requisitions/{{ req.id }}/documents/{{ d.id }}/content" target="_blank">open</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">Nothing uploaded yet.</p>{% endif %}
+
+  {% if can_upload %}
+  <div class="row">
+    <form method="post" action="/app/requisitions/{{ req.id }}/job-spec" enctype="multipart/form-data" class="card">
+      <b>Job spec</b>
+      <input type="file" name="file" accept="application/pdf" required>
+      <button>Upload</button>
+    </form>
+    <form method="post" action="/app/requisitions/{{ req.id }}/cv-bundle" enctype="multipart/form-data" class="card">
+      <b>CV bundle</b>
+      <input type="file" name="file" accept="application/pdf" required>
+      <button>Upload &amp; ingest</button>
+    </form>
+  </div>
+  {% endif %}
+</section>
+
+<hr>
+
+<section>
+  <h2>Rubric</h2>
+  {% if rubric %}
+    <p>Version {{ rubric.version }} · <span class="badge status-{{ rubric.status }}">{{ rubric.status }}</span></p>
+    {% if rubric.content.get('mandatory') %}
+      <h3>Mandatory</h3>
+      <ul>{% for m in rubric.content['mandatory'] %}
+        <li><b>{{ m.key }}</b> — {{ m.text }}{% if m.fail_if %} <span class="muted">(fail if: {{ m.fail_if }})</span>{% endif %}</li>
+      {% endfor %}</ul>
+    {% endif %}
+    {% if rubric.content.get('criteria') %}
+      <h3>Weighted criteria</h3>
+      <table class="grid"><thead><tr><th>Key</th><th>Weight</th><th>What good looks like</th></tr></thead>
+      <tbody>{% for c in rubric.content['criteria'] %}
+        <tr><td>{{ c.key }}</td><td>{{ c.weight }}</td><td>{{ c.text }}</td></tr>
+      {% endfor %}</tbody></table>
+    {% endif %}
+
+    {% if can_edit_rubric %}
+    <details>
+      <summary>Edit rubric JSON</summary>
+      <form method="post" action="/app/requisitions/{{ req.id }}/rubric/edit">
+        <textarea name="content" rows="16">{{ rubric.content | pretty_json }}</textarea>
+        <button>Save draft</button>
+      </form>
+    </details>
+    {% endif %}
+
+    {% if can_approve and rubric.status != 'approved' %}
+    <form method="post" action="/app/requisitions/{{ req.id }}/rubric/approve" class="mt"
+          onsubmit="return confirm('Approve this rubric? It freezes as the scoring instrument and unlocks the sift.')">
+      <button class="primary">Approve rubric (human checkpoint)</button>
+    </form>
+    {% elif rubric.status == 'approved' %}
+      <p class="ok-text">✓ Approved — scoring is unlocked.</p>
+    {% endif %}
+  {% else %}
+    <p class="muted">No rubric yet.</p>
+  {% endif %}
+
+  {% if can_edit_rubric %}
+  <form method="post" action="/app/requisitions/{{ req.id }}/rubric/parse" class="mt">
+    <button>{% if rubric %}Re-draft{% else %}Draft{% endif %} from job spec</button>
+    <span class="muted">runs the rubric.v1 prompt against the uploaded job spec</span>
+  </form>
+  {% endif %}
+</section>
+
+<hr>
+
+<section>
+  <h2>Manual-review queue <span class="muted">({{ queue|length }})</span></h2>
+  {% if queue %}
+    {% for q in queue %}
+    <div class="card">
+      <div class="row between">
+        <div><b>{{ q.display_name }}</b> <span class="badge">{{ q.identity_status.replace('_',' ') }}</span>
+          {% if not q.has_extraction %}<span class="badge warn">no CV text</span>{% endif %}</div>
+      </div>
+      {% if q.reason %}<p class="muted">{{ q.reason }}</p>{% endif %}
+      {% if can_resolve %}
+      <form method="post" action="/app/requisitions/{{ req.id }}/candidates/{{ q.id }}/resolve" class="row wrap">
+        <select name="action" required>
+          <option value="confirm">confirm</option>
+          <option value="duplicate">duplicate of…</option>
+          <option value="reject">reject</option>
+        </select>
+        <input name="display_name" placeholder="corrected name (confirm)">
+        <select name="merged_into_id">
+          <option value="">— duplicate target —</option>
+          {% for c in resolved_cands %}<option value="{{ c.id }}">{{ c.display_name }}</option>{% endfor %}
+        </select>
+        <input name="reason" placeholder="reason" required class="grow">
+        <button>Resolve</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  {% else %}<p class="muted">Queue is clear.</p>{% endif %}
+</section>
+
+<hr>
+
+<section>
+  <div class="row between">
+    <h2>Shortlist <span class="muted">(sift, ranked)</span></h2>
+    {% if can_run %}
+    <form method="post" action="/app/requisitions/{{ req.id }}/sift">
+      <button>Run sift</button>
+    </form>
+    {% endif %}
+  </div>
+
+  {% if rows %}
+  {% if not rows|selectattr('band')|list %}
+    <p class="muted">{{ rows|length }} candidate(s) resolved, none scored yet — approve a rubric, clear the queue, then Run sift.</p>
+  {% endif %}
+  <form method="post" action="/app/requisitions/{{ req.id }}/decisions">
+    {% for row in rows %}
+    <div class="card shortlist-row">
+      <div class="row between">
+        <div>
+          <b>{{ loop.index }}. {{ row.display_name }}</b>
+          {% if row.band %}<span class="badge band-{{ row.band }}">{{ row.band.replace('_',' ') }}</span>{% else %}<span class="badge">not scored</span>{% endif %}
+          {% if row.weighted_score is not none %}<span class="muted">score {{ '%.2f'|format(row.weighted_score) }}</span>{% endif %}
+        </div>
+        {% if can_decide %}
+        <div class="decide">
+          <label class="adv"><input type="checkbox" name="advanced" value="{{ row.candidate_id }}"> advance</label>
+          <label class="rej"><input type="checkbox" name="rejected" value="{{ row.candidate_id }}"> reject</label>
+        </div>
+        {% endif %}
+      </div>
+      {% if row.summary %}<p>{{ row.summary }}</p>{% endif %}
+      {% if row.criterion_scores or row.mandatory_checks %}
+      <details>
+        <summary>Evidence</summary>
+        {% for m in row.mandatory_checks %}
+          <p><b>{{ m.requirement }}</b>: {{ m.verdict }} — {{ m.reasoning }}</p>
+          {% for e in m.get('evidence_refs', []) %}<blockquote>“{{ e.quote }}” <span class="muted">— {{ e.document_id }}{% if e.page %} p{{ e.page }}{% endif %}</span></blockquote>{% endfor %}
+        {% endfor %}
+        {% for c in row.criterion_scores %}
+          <p><b>{{ c.criterion }}</b>: {{ c.score }}/5 ({{ c.confidence }}) — {{ c.reasoning }}</p>
+          {% for e in c.get('evidence_refs', []) %}<blockquote>“{{ e.quote }}” <span class="muted">— {{ e.document_id }}{% if e.page %} p{{ e.page }}{% endif %}</span></blockquote>{% endfor %}
+        {% endfor %}
+      </details>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    {% if can_decide %}
+    <div class="card">
+      <h3>Record decision</h3>
+      <label>Stage
+        <select name="stage">
+          <option value="sift">sift → interviews</option>
+          <option value="interview_r1">interview_r1</option>
+          <option value="interview_r2">interview_r2</option>
+          <option value="hire">hire (closes requisition)</option>
+        </select>
+      </label>
+      <label>Rationale (required)
+        <textarea name="rationale" rows="3" required placeholder="The reasoning you adopt for advancing / rejecting these candidates."></textarea>
+      </label>
+      <button class="primary">Record decision</button>
+    </div>
+    {% endif %}
+  </form>
+  {% else %}
+    <p class="muted">No resolved candidates yet. Upload a CV bundle and clear the manual-review queue.</p>
+  {% endif %}
+</section>
+
+{% if decs %}
+<hr>
+<section>
+  <h2>Decisions</h2>
+  {% for d in decs %}
+  <div class="card">
+    <p><b>{{ d.stage }}</b> · advanced {{ d.advanced|length }} · rejected {{ d.rejected|length }}
+       <span class="muted">{{ d.created_at.strftime('%Y-%m-%d %H:%M') }}</span></p>
+    <p>{{ d.rationale }}</p>
+    <p class="muted">
+      {% for cid in d.advanced %}<span class="pill adv">{{ cand_names.get(cid, cid) }}</span>{% endfor %}
+      {% for cid in d.rejected %}<span class="pill rej">{{ cand_names.get(cid, cid) }}</span>{% endfor %}
+    </p>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% endblock %}

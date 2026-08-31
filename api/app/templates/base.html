@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Candidate Intelligence{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+{% if me is defined and me %}
+<header class="topbar">
+  <a class="brand" href="/app/requisitions">Candidate&nbsp;Intelligence</a>
+  <nav>
+    <a href="/app/requisitions">Requisitions</a>
+    {% if me.has('user.manage') %}<a href="/app/users">Users</a>{% endif %}
+    <a href="/docs" target="_blank">API</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="who">{{ me.display_name }} · <span class="muted">{{ me.roles|join(', ') }}</span></span>
+  <form method="post" action="/app/logout"><button class="link">Sign out</button></form>
+</header>
+{% endif %}
+
+<main class="wrap">
+  {% if error %}<div class="flash err">{{ error }}</div>{% endif %}
+  {% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>
