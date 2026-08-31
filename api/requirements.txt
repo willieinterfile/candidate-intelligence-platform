@@ -1,0 +1,29 @@
+# Candidate Intelligence Platform — API + workers
+# Pin exact versions before you rely on this in anger.
+
+fastapi==0.115.*
+uvicorn[standard]==0.34.*
+pydantic[email]==2.*
+pydantic-settings==2.*
+python-multipart==0.0.*
+
+SQLAlchemy==2.0.*
+alembic==1.14.*
+psycopg[binary]==3.2.*
+
+redis==5.*
+arq==0.26.*
+
+argon2-cffi==23.*
+itsdangerous==2.*
+
+boto3==1.35.*            # S3 API -> MinIO now, Azure Blob (via shim) later
+httpx==0.28.*
+anthropic==0.69.*        # only imported inside gateway/
+PyMuPDF==1.24.*          # pdf text + page-image extraction
+PyYAML==6.*
+
+# Workers also need these OS packages in the image (see api/Dockerfile):
+#   tesseract-ocr, ocrmypdf, ghostscript, ffmpeg
+# and, when you wire transcription:
+#   faster-whisper==1.*        pyannote.audio (diarisation, needs a model)

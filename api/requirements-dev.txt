@@ -1,0 +1,7 @@
+# Dev / test only. Install on top of requirements.txt.
+-r requirements.txt
+
+pytest==8.*
+pytest-asyncio==0.24.*      # for the async worker functions
+httpx==0.28.*               # FastAPI TestClient transport (also a runtime dep)
+ruff==0.7.*                 # lint; the import-boundary rule lives in tests/, not here

@@ -1,0 +1,29 @@
+# Dev overlay — NOT auto-loaded. Use explicitly:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+#
+# Mounts the source packages for live edits (no rebuild per change), turns on
+# --reload for the API, and mounts the repo root read-only at /data so the
+# acceptance harness can read the sample DHA PDFs.
+
+services:
+  api:
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    environment:
+      GATEWAY_DRY_RUN: ${GATEWAY_DRY_RUN:-true}
+    volumes:
+      - ./api/app:/app/app
+      - ./gateway:/app/gateway
+      - ./workers:/app/workers
+      - ./scripts:/app/scripts
+      - ./config:/app/config:ro
+      - ..:/data:ro
+
+  worker:
+    volumes:
+      - ./api/app:/app/app
+      - ./gateway:/app/gateway
+      - ./workers:/app/workers
+      - ./scripts:/app/scripts
+      - ./config:/app/config:ro
+      - ..:/data:ro

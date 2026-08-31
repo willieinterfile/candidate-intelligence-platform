@@ -1,0 +1,17 @@
+.env
+.git
+**/__pycache__
+**/*.pyc
+.venv
+web/node_modules
+web/dist
+docs/
+tests/
+scripts/
+pytest.ini
+docker-compose*.yml
+api/requirements-dev.txt
+README.md
+api/README.md
+gateway/README.md
+# NOTE: gateway/prompts/*.md ARE needed at runtime — do not ignore them.

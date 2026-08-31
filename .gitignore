@@ -1,0 +1,12 @@
+.env
+*.pyc
+__pycache__/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+config/retention.yml
+config/rubric.*.yml
+!config/rubric.dha-consultant.yml
+web/node_modules/
+web/dist/

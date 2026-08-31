@@ -1,0 +1,101 @@
+# Candidate Intelligence Platform — on-prem stack (Phase 0)
+# Single Interfile-owned Linux host. Everything candidate-related stays on this box.
+# Only the `api` and `worker` containers make an outbound connection, and only to
+# api.anthropic.com via the gateway. Lock that down at the host firewall too.
+
+name: candidate-intelligence
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cip}
+      POSTGRES_USER: ${POSTGRES_USER:-cip}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cip}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "60", "1", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-cip}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set in .env}
+    volumes:
+      - miniodata:/data
+    ports:
+      - "127.0.0.1:9001:9001"   # console, localhost only
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cip}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-cip}
+      REDIS_URL: redis://redis:6379/0
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-cip}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set in .env}
+      SESSION_SECRET: ${SESSION_SECRET:?set in .env}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+      minio: { condition: service_started }
+    ports:
+      - "127.0.0.1:8000:8000"   # front with a TLS reverse proxy on the host
+    volumes:
+      - ./config:/app/config:ro   # edit rubric / retention without a rebuild
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    command: ["arq", "workers.settings.WorkerSettings"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cip}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-cip}
+      REDIS_URL: redis://redis:6379/0
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-cip}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      CIP_RETENTION_CONFIG: /app/config/retention.yml
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    volumes:
+      - ./config:/app/config:ro
+    restart: unless-stopped
+    # OCR (ocrmypdf/tesseract) and faster-whisper run inside this image.
+    # If you add GPU for whisper, give this service the device reservation.
+
+  # Phase 0 has no UI yet — use the API's /docs. Uncomment when web/ exists.
+  # web:
+  #   build: ./web
+  #   ports:
+  #     - "127.0.0.1:5173:80"
+  #   depends_on:
+  #     - api
+  #   restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:

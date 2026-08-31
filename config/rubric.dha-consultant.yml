@@ -1,0 +1,142 @@
+# Starter rubric — DHA Technical Call Centre Agent (R0044794)
+#
+# Derived from the job description and the manual screening run (see
+# ../../Screening_Report.md). This is a DRAFT for the hiring manager to review
+# and approve in the rubric builder — it is not authoritative until
+# status: approved is set by a named hiring manager, which freezes it as v1.
+#
+# Shape note: `mandatory` items are pass / fail / uncertain gates.
+# `criteria` are weighted 1-5 scores; weights are relative and need not sum to 100.
+
+requisition: R0044794
+role: "DHA Technical Call Centre Agent"
+source_spec: "DHA Technical Agent Job Description.pdf"
+status: draft            # draft -> approved (by hiring_manager) freezes as a version
+rubric_version: null     # set on approval
+
+# ---------------------------------------------------------------------------
+# MANDATORY — a "fail" on any of these excludes; "uncertain" routes to a person.
+# Held holistically: credit equivalent experience and transferable skills.
+# ---------------------------------------------------------------------------
+mandatory:
+  - key: sa_based
+    text: "Based in South Africa (Gauteng strongly preferred; the role is site-based in Magaliessig)."
+    fail_if: "Candidate is outside South Africa."
+    note: "Elsewhere in SA = uncertain (relocation question), not fail."
+
+  - key: matric
+    text: "Grade 12 / National Senior Certificate."
+    fail_if: "No matric and no evidenced equivalent qualification."
+
+  - key: technical_support_experience
+    text: "At least 2 years' progressive experience in a similar technical-support role (service desk, application/POS support, IT helpdesk, technical call centre)."
+    fail_if: "Experience is customer service / sales / admin only, with under 2 years of genuine technical troubleshooting."
+    note: "A blended sales+support role counts pro-rata. Learnerships count if substantive."
+
+  - key: windows_os
+    text: "Solid working understanding of Windows operating systems."
+    fail_if: "No evidence of Windows troubleshooting or administration."
+
+  - key: english_office
+    text: "Excellent written and spoken English; intermediate MS Word and Excel."
+    fail_if: "CV shows weak written English or no office-tool exposure."
+
+  - key: oracle_sql
+    text: "Oracle SQL / database-query capability. Interfile tests this directly."
+    fail_if: null      # do NOT auto-fail on this
+    verdict_guidance: >
+      pass  = genuine SQL query experience (any dialect) evidenced in a role.
+      uncertain = 'familiar with' / currently learning / certificate only.
+      Never 'fail' — carry an 'uncertain' forward as a gap for the SQL test and
+      the interview to close.
+
+# ---------------------------------------------------------------------------
+# WEIGHTED CRITERIA — 1 (poor) to 5 (exceptional). Weights are relative.
+# `evidence` lists which sources can move this score.
+# ---------------------------------------------------------------------------
+criteria:
+  - key: technical_support_depth
+    weight: 20
+    text: "Depth and recency of hands-on technical support: 1st/2nd line, troubleshooting, diagnosis, escalation."
+    evidence: [cv, transcript_r1, transcript_r2]
+
+  - key: itsm_sla_discipline
+    weight: 15
+    text: "ITSM ticketing (HEAT, ServiceNow, BMC, ManageEngine, Yaxxa), SLA adherence, accurate call logging, first-call-resolution track record."
+    evidence: [cv, transcript_r1, transcript_r2]
+    note: "The JD names Heat explicitly and is heavy on meticulous logging."
+
+  - key: pos_payments_exposure
+    weight: 15
+    text: "POS / payment-terminal support, transaction-fault diagnosis, day-end / settlement troubleshooting, ATM or switching environments."
+    evidence: [cv, transcript_r1, transcript_r2]
+    note: "Directly analogous to DHA IRE POS and day-end work. High-value differentiator."
+
+  - key: sql_database
+    weight: 12
+    text: "Practical SQL / database query and investigation skill (beyond the mandatory gate — depth here)."
+    evidence: [cv, transcript_r1, transcript_r2, sql_test]
+
+  - key: public_sector_exposure
+    weight: 8
+    text: "Delivery into government departments or state entities, especially Home Affairs or similar regulated public-service environments."
+    evidence: [cv, transcript_r1, transcript_r2]
+
+  - key: regulated_industry_exposure
+    weight: 5
+    text: "Banking, fintech, payments or other regulated-industry experience."
+    evidence: [cv]
+
+  - key: communication_english
+    weight: 10
+    text: "Clear, patient, professional written and spoken English; explains technical things to non-technical users."
+    evidence: [cv, transcript_r1, transcript_r2]
+
+  - key: training_aptitude
+    weight: 5
+    text: "Evidence of training, coaching or shadowing others — the JD calls for training additional agents."
+    evidence: [cv, transcript_r1, transcript_r2]
+
+  # --- fit / temperament criteria: OAD evidence adjusts CONFIDENCE here only ---
+  - key: sop_sla_discipline_fit
+    weight: 5
+    text: "Temperament fit for a highly structured, SOP-driven, detail-exacting environment with meticulous logging."
+    evidence: [transcript_r1, transcript_r2, oad]
+
+  - key: pressure_and_variety_fit
+    weight: 3
+    text: "Handles urgency, shifting priorities and outage pressure; tolerates the repetitive-logging component without disengaging."
+    evidence: [transcript_r1, transcript_r2, oad]
+
+  - key: phone_customer_comfort
+    weight: 4
+    text: "Comfort and warmth in sustained one-to-one telephone support."
+    evidence: [transcript_r1, transcript_r2, oad]
+
+# ---------------------------------------------------------------------------
+# OAD mapping — how OAD Survey dimensions feed the fit criteria above.
+# Adjusts confidence on fit criteria ONLY; never a technical score.
+# ---------------------------------------------------------------------------
+oad_mapping:
+  detail_oriented:        { criterion: sop_sla_discipline_fit, direction: positive }
+  traits_versatility_level: { criterion: pressure_and_variety_fit, direction: positive }
+  patience:
+    criterion: pressure_and_variety_fit
+    direction: contextual
+    note: "Low patience = strong urgency (good for outages); check tolerance for repetitive logging."
+  extroversion:           { criterion: phone_customer_comfort, direction: positive }
+  need:"avoid repetitious tasks":
+    criterion: pressure_and_variety_fit
+    direction: negative
+    note: "The role has a large repetitive component (daily day-end, shift checks, mailbox)."
+  versatility_gap_ge_10:  { flag: underutilisation_risk }
+  job_pattern_mismatch:   { action: downweight_and_flag }
+
+# ---------------------------------------------------------------------------
+# Scoring band -> recommendation. Advisory; the hiring manager confirms.
+# ---------------------------------------------------------------------------
+bands:
+  advance:   ">= 3.5 weighted, all mandatory pass"
+  borderline: "2.8 - 3.5, or a mandatory 'uncertain'"
+  do_not_advance: "< 2.8, or a mandatory fail"
+  manual_review_always: "any score at low confidence within 0.3 of a band edge"

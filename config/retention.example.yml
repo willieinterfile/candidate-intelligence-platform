@@ -1,0 +1,100 @@
+# Retention configuration — copy to retention.yml
+#
+# Editable by HR Admin (permission: retention.configure). Every change is written
+# to the audit log. The retention worker (workers/retention.py) runs daily and
+# deletes / transitions anything past its period.
+#
+# These defaults lean toward keeping enough to DEFEND a decision, not toward
+# keeping everything. Take them to legal + HR for sign-off before go-live.
+# POPIA principle: retain no longer than necessary for the stated purpose.
+
+version: 1
+
+# true  = the retention worker logs what it WOULD delete and deletes nothing.
+# false = it actually deletes. Leave this true until legal + HR sign the policy
+#         off. Absent = treated as true.
+dry_run: true
+
+# Grace period after a period expires before deletion actually runs, so a
+# last-minute dispute or hold can freeze a record first.
+deletion_grace_days: 14
+
+rules:
+
+  # Source documents for candidates who were NOT hired.
+  - name: unsuccessful_candidate_documents
+    applies_to:
+      document_type: [cv, transcript_r1, transcript_r2, oad, reference]
+      candidate_outcome: not_hired
+    keep_for: 12 months
+    then: delete
+    reason: >
+      Covers the usual window for an unfair-discrimination referral
+      (6 months to the CCMA; longer to the Labour Court). After that the source
+      files are no longer necessary for that purpose.
+
+  # The decision trail for candidates who were NOT hired — kept WITHOUT the bulky
+  # source files. This is the evidence that a decision was job-related and
+  # consistently applied.
+  - name: unsuccessful_candidate_decision_record
+    applies_to:
+      record_type: [assessment, review, decision, rubric_version]
+      candidate_outcome: not_hired
+    keep_for: 3 years
+    then: delete
+    reason: >
+      Aligns with Employment Equity Act record-keeping. Retains the rationale and
+      the rubric version used, not the candidate's personal documents.
+
+  # Everything about a HIRED candidate moves into the personnel file and leaves
+  # this system's retention regime.
+  - name: successful_candidate
+    applies_to:
+      candidate_outcome: hired
+    keep_for: until_offboarded_from_pipeline
+    then: transfer_to_employee_file
+    reason: >
+      Becomes part of the personnel record under its own (separate) retention
+      rules once the appointment is confirmed.
+
+  # Raw interview audio. The verified transcript is the record of substance.
+  - name: interview_audio
+    applies_to:
+      artifact: interview_recording_audio
+    keep_for: until_transcript_verified
+    then: delete
+    reason: >
+      Once a human has checked the transcript, the audio adds risk (voice is
+      biometric-adjacent, re-identifiable) without adding evidentiary value.
+
+  # Accountability trail.
+  - name: audit_log
+    applies_to:
+      record_type: [audit_event]
+    keep_for: 7 years
+    then: delete
+    reason: >
+      Accountability under POPIA s8; matches common financial-services record
+      norms. Held separately from candidate PII.
+
+  # Proof of the lawful basis for processing.
+  - name: consent_records
+    applies_to:
+      record_type: [consent_acceptance]
+    keep_for: as_long_as_any_related_record_exists
+    then: delete_with_last_related_record
+    reason: Demonstrates the basis on which the candidate's data was processed.
+
+  # EE data is governed by EEA reporting obligations, held in the segregated store.
+  - name: ee_data
+    applies_to:
+      record_type: [ee_record]
+    keep_for: 5 years
+    then: delete
+    reason: Employment Equity Act reporting and analysis window.
+
+# A candidate's early-deletion request (POPIA s24) is honoured against everything
+# EXCEPT the minimal `unsuccessful_candidate_decision_record`, which is retained
+# to defend against a possible dispute and is explained to the candidate.
+honour_early_deletion_request: true
+early_deletion_exceptions: [unsuccessful_candidate_decision_record, audit_event]
